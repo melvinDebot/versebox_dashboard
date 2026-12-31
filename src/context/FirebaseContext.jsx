@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import PropTypes from "prop-types";
 import { onValue, ref } from "firebase/database";
-import { db } from "../../firebase";
+import { auth, db } from "../../firebase";
 
 const FirebaseContext = createContext(null);
 
@@ -44,7 +44,16 @@ export const FirebaseProvider = ({ children }) => {
     error: null,
   });
 
+  // Les regles de la base refusent toute lecture avant la connexion.
+  const [uid, setUid] = useState(null);
+
+  useEffect(
+    () => auth.onAuthStateChanged((user) => setUid(user?.uid ?? null)),
+    [],
+  );
+
   useEffect(() => {
+    if (!uid) return undefined;
     const unsubscribes = [];
     const loadingFlags = Object.fromEntries(SOURCES.map((s) => [s.key, true]));
 
@@ -77,7 +86,7 @@ export const FirebaseProvider = ({ children }) => {
     return () => {
       unsubscribes.forEach((fn) => fn?.());
     };
-  }, []);
+  }, [uid]);
 
   const value = useMemo(
     () => ({

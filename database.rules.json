@@ -1,6 +1,110 @@
 {
+  // Tout ce qui n'est pas cité ici est refusé à tout le monde.
+  // L'administrateur est reconnu par son email, le même que dans
+  // src/lib/admins.js : les deux se changent ensemble.
   "rules": {
-    ".read": "now < 1799452799000",  // 2027-01-08
-    ".write": "now < 1799452799000"  // 2027-01-08
+    // Chaque compte ne voit et ne modifie que sa propre fiche.
+    "users": {
+      ".read": "auth != null && auth.token.email.toLowerCase() === 'marvin@gmail.com'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "(auth != null && auth.uid === $uid) || (auth != null && auth.token.email.toLowerCase() === 'marvin@gmail.com')",
+        "user": {
+          "eliPromo": {
+            "$code": {
+              // Un code promo ne rapporte que les points prévus dans promoCodes.
+              ".validate": "newData.isNumber() && (data.exists() ? newData.val() === data.val() : (root.child('promoCodes').child($code).child('isActive').val() !== false && newData.val() === root.child('promoCodes').child($code).child('points').val()))"
+            }
+          }
+        }
+      }
+    },
+
+    // Le catalogue : lisible sans compte, modifiable depuis le dashboard. Un compte
+    // peut seulement ajouter ou retirer un « j'aime » (premières apps).
+    "dataIHM": {
+      ".read": true,
+      "$category": {
+        "$index": {
+          ".write": "auth != null && auth.token.email.toLowerCase() === 'marvin@gmail.com'",
+          "like": { ".write": "auth != null && data.isNumber() && newData.isNumber() && newData.val() >= 0 && (newData.val() === data.val() + 1 || newData.val() === data.val() - 1)" },
+          "unlike": { ".write": "auth != null && data.isNumber() && newData.isNumber() && newData.val() >= 0 && (newData.val() === data.val() + 1 || newData.val() === data.val() - 1)" }
+        }
+      }
+    },
+    "dataIHMEn": {
+      ".read": true,
+      "$category": {
+        "$index": {
+          ".write": "auth != null && auth.token.email.toLowerCase() === 'marvin@gmail.com'",
+          "like": { ".write": "auth != null && data.isNumber() && newData.isNumber() && newData.val() >= 0 && (newData.val() === data.val() + 1 || newData.val() === data.val() - 1)" },
+          "unlike": { ".write": "auth != null && data.isNumber() && newData.isNumber() && newData.val() >= 0 && (newData.val() === data.val() + 1 || newData.val() === data.val() - 1)" }
+        }
+      }
+    },
+
+    // Lus par les premières apps, qui ajoutent un clic à la fois.
+    "Events": {
+      ".read": true,
+      "$key": {
+        ".write": "auth != null && auth.token.email.toLowerCase() === 'marvin@gmail.com'",
+        "clicks": { ".write": "auth != null && data.isNumber() && newData.isNumber() && newData.val() === data.val() + 1" },
+        "clicksByDay": {
+          "$day": {
+            "data": { ".write": "auth != null && data.isNumber() && newData.isNumber() && newData.val() === data.val() + 1" }
+          }
+        }
+      }
+    },
+    "Store": {
+      ".read": true,
+      "$key": {
+        ".write": "auth != null && auth.token.email.toLowerCase() === 'marvin@gmail.com'",
+        "clicks": { ".write": "auth != null && data.isNumber() && newData.isNumber() && newData.val() === data.val() + 1" },
+        "clicksByDay": {
+          "$day": {
+            "data": { ".write": "auth != null && data.isNumber() && newData.isNumber() && newData.val() === data.val() + 1" }
+          }
+        }
+      }
+    },
+
+    "featuresFlag": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email.toLowerCase() === 'marvin@gmail.com'"
+    },
+
+    // Il faut connaître un code pour le lire : seul le dashboard voit la liste.
+    "promoCodes": {
+      ".read": "auth != null && auth.token.email.toLowerCase() === 'marvin@gmail.com'",
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.email.toLowerCase() === 'marvin@gmail.com'"
+      }
+    },
+
+    // Un compte envoie et efface ses propres signalements, sans pouvoir les relire.
+    "reports": {
+      ".read": "auth != null && auth.token.email.toLowerCase() === 'marvin@gmail.com'",
+      "$id": {
+        ".write": "auth != null && (auth.token.email.toLowerCase() === 'marvin@gmail.com' || (newData.exists() ? (!data.exists() && newData.child('uid').val() === auth.uid) : (!data.exists() || data.child('uid').val() === auth.uid)))",
+        ".validate": "newData.hasChildren(['source', 'challenge', 'uid', 'at']) && (newData.child('source').val() === 'daily' || newData.child('source').val() === 'ai') && newData.child('challenge').isString() && newData.child('challenge').val().length <= 1000 && (!newData.child('comment').exists() || (newData.child('comment').isString() && newData.child('comment').val().length <= 500))"
+      }
+    },
+
+    // Contenus des premières apps, sans donnée personnelle.
+    "Guide": { ".read": true },
+    "versecard": { ".read": true },
+    "dataCard": { ".read": true },
+    "isActiveGame": { ".read": true },
+
+    // Les premières apps y notent un compte supprimé.
+    "usersDeleteList": {
+      ".read": "auth != null && auth.token.email.toLowerCase() === 'marvin@gmail.com'",
+      "$uid": { ".write": "(auth != null && auth.uid === $uid) || (auth != null && auth.token.email.toLowerCase() === 'marvin@gmail.com')" }
+    },
+
+    // Prototype d'objet connecté : contient un email, donc fermé.
+    "sensors": { ".read": "auth != null && auth.token.email.toLowerCase() === 'marvin@gmail.com'" }
   }
 }

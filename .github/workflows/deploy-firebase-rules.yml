@@ -1,0 +1,46 @@
+name: Deploy Firebase rules
+
+# Publie database.rules.json des qu'il change sur master. Les regles n'ont plus
+# de date limite : il n'y a rien a renouveler.
+
+on:
+  push:
+    branches: [master]
+    paths: [database.rules.json]
+  workflow_dispatch: # bouton "Run workflow" pour republier a la main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-firebase-rules
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Ecrit la cle du compte de service
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SERVICE_ACCOUNT" ]; then
+            echo "::error::Le secret FIREBASE_SERVICE_ACCOUNT est absent."
+            exit 1
+          fi
+          printf '%s' "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/service-account.json"
+
+      - name: Deploie les regles sur Firebase
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/service-account.json
+        run: |
+          npx --yes firebase-tools@13 deploy \
+            --only database \
+            --project platech-bdd \
+            --non-interactive
